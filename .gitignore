@@ -1,0 +1,9 @@
+# Personal study data and local secrets — never publish
+kaoyan/
+*.local
+.env
+.env.*
+
+# Python caches
+__pycache__/
+*.py[cod]
