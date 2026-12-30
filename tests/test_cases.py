@@ -36,15 +36,15 @@ class CaseIndexTests(unittest.TestCase):
         cls.rows = rows()
 
     def test_snapshot_counts(self):
-        self.assertEqual(len(self.rows), 110)
+        self.assertEqual(len(self.rows), 116)
         self.assertEqual(sum(r["admission_year"] == 2025 for r in self.rows), 33)
-        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 77)
-        self.assertEqual(len({r["case_id"] for r in self.rows}), 110)
+        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 83)
+        self.assertEqual(len({r["case_id"] for r in self.rows}), 116)
 
     def test_validate(self):
         p = run("validate")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertIn("OK 110 cases", p.stdout)
+        self.assertIn("OK 116 cases", p.stdout)
 
     def test_every_row_has_inclusion_route_and_source(self):
         for r in self.rows:
@@ -58,9 +58,9 @@ class CaseIndexTests(unittest.TestCase):
             self.assertIn(r["provenance"][:2], {"A_", "B_", "C_"})
 
     def test_honest_grade_and_score_denominators(self):
-        self.assertEqual(sum(r["provenance"].startswith("A_") for r in self.rows), 23)
+        self.assertEqual(sum(r["provenance"].startswith("A_") for r in self.rows), 27)
         self.assertEqual(sum(r["provenance"].startswith("B_") for r in self.rows), 39)
-        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 48)
+        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 50)
         self.assertEqual(sum(isinstance(r["score_total"], int) and r["score_total"] >= 400 for r in self.rows), 34)
         self.assertEqual(sum(
             (isinstance(r["score_total"], int) and r["score_total"] >= 400)
@@ -81,9 +81,24 @@ class CaseIndexTests(unittest.TestCase):
         self.assertNotIn("pku-sm-2025-13", p.stdout)
         p = run("search", "--year", "2026", "--provenance", "A", "--limit", "100")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("matched 16", p.stdout)
+        self.assertIn("matched 20", p.stdout)
         self.assertIn("ustc-2026-official-410", p.stdout)
         self.assertIn("wechat-2026-seu-lizhaofu", p.stdout)
+
+    def test_background_profile_fields(self):
+        profiled = [r for r in self.rows if isinstance(r.get("background_profile"), dict)]
+        self.assertEqual(len(profiled), 28)
+        self.assertEqual(sum(bool(re.search("双非|二本|民办|三无", r["background_profile"]["undergrad_tier"])) for r in profiled), 27)
+        pku = next(r for r in self.rows if r["case_id"] == "pku-sm-2026-05")
+        self.assertEqual(pku["background_profile"]["gpa"], "3.64/5")
+        self.assertEqual(pku["background_profile"]["cet6"], "500")
+        hust = next(r for r in self.rows if r["case_id"] == "wechat-2026-hust-364")
+        self.assertEqual(hust["background_profile"]["cet4"], "460")
+        self.assertEqual(hust["background_profile"]["research"], "自述无科研（三无）")
+        p = run("search", "--has-profile", "--contains", "双非", "--limit", "100")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("matched 27", p.stdout)
+        self.assertIn("sdu-2026-hit-qizheng", p.stdout)
 
     def test_show_example(self):
         p = run("show", "nju-cs25-03")
