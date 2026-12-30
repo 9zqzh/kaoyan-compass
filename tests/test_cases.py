@@ -36,15 +36,15 @@ class CaseIndexTests(unittest.TestCase):
         cls.rows = rows()
 
     def test_snapshot_counts(self):
-        self.assertEqual(len(self.rows), 133)
+        self.assertEqual(len(self.rows), 134)
         self.assertEqual(sum(r["admission_year"] == 2025 for r in self.rows), 40)
-        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 93)
-        self.assertEqual(len({r["case_id"] for r in self.rows}), 133)
+        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 94)
+        self.assertEqual(len({r["case_id"] for r in self.rows}), 134)
 
     def test_validate(self):
         p = run("validate")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertIn("OK 133 cases", p.stdout)
+        self.assertIn("OK 134 cases", p.stdout)
 
     def test_every_row_has_inclusion_route_and_source(self):
         for r in self.rows:
@@ -60,7 +60,7 @@ class CaseIndexTests(unittest.TestCase):
     def test_honest_grade_and_score_denominators(self):
         self.assertEqual(sum(r["provenance"].startswith("A_") for r in self.rows), 32)
         self.assertEqual(sum(r["provenance"].startswith("B_") for r in self.rows), 43)
-        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 58)
+        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 59)
         self.assertEqual(sum(isinstance(r["score_total"], int) and r["score_total"] >= 400 for r in self.rows), 37)
         self.assertEqual(sum(
             (isinstance(r["score_total"], int) and r["score_total"] >= 400)
@@ -87,7 +87,7 @@ class CaseIndexTests(unittest.TestCase):
 
     def test_background_profile_fields(self):
         profiled = [r for r in self.rows if isinstance(r.get("background_profile"), dict)]
-        self.assertEqual(len(profiled), 45)
+        self.assertEqual(len(profiled), 46)
         self.assertEqual(sum(bool(re.search("双非|二本|民办|三无", r["background_profile"]["undergrad_tier"])) for r in profiled), 38)
         pku = next(r for r in self.rows if r["case_id"] == "pku-sm-2026-05")
         self.assertEqual(pku["background_profile"]["gpa"], "3.64/5")
