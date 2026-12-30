@@ -1,5 +1,12 @@
 # 迭代记录
 
+## v0.3.0 — 2026-12-31
+
+- 新增 `references/case-evidence.md`：明确近期经验案例只做自述证据；A高校官网/作者仓库、B全文镜像/社区自述、C仅标题/摘要三级；不由成功个例推因果、概率或官方政策。
+- 新增 `references/case-library/cases/*.jsonl` 六个来源分片的种子快照66条（2025届25条、2026届41条）：按公开自述达到“985录取或11408初试400+”筛入；其中24条自述达到400+、A7条/B39条/C20条；高度集中于北大软微和南大。
+- 新增原创标准库工具 `scripts/cases.py`：`validate`检查重复ID/必要条件/字段；`stats`输出分母；`search`按年份、学校、分数、考试代码、标签、来源等级查询；`show`看单条。只查本地，不抓取、不把线索当事实。
+- 新增 `templates/case-research-entry.md`。**未达到数百条**：公开平台限制和大量标题线索无法核正文；只入库能说明来源与口径的66条，不凑数、不复制全文、不保留社交账号名。
+
 ## v0.2.1 — 2026-12-27
 
 - 新增 `references/admissions-evidence.md` 与 `templates/admissions-comparison.md`、`templates/admissions-trends.md`。
