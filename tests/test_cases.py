@@ -36,15 +36,15 @@ class CaseIndexTests(unittest.TestCase):
         cls.rows = rows()
 
     def test_snapshot_counts(self):
-        self.assertEqual(len(self.rows), 128)
+        self.assertEqual(len(self.rows), 131)
         self.assertEqual(sum(r["admission_year"] == 2025 for r in self.rows), 40)
-        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 88)
-        self.assertEqual(len({r["case_id"] for r in self.rows}), 128)
+        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 91)
+        self.assertEqual(len({r["case_id"] for r in self.rows}), 131)
 
     def test_validate(self):
         p = run("validate")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertIn("OK 128 cases", p.stdout)
+        self.assertIn("OK 131 cases", p.stdout)
 
     def test_every_row_has_inclusion_route_and_source(self):
         for r in self.rows:
@@ -60,7 +60,7 @@ class CaseIndexTests(unittest.TestCase):
     def test_honest_grade_and_score_denominators(self):
         self.assertEqual(sum(r["provenance"].startswith("A_") for r in self.rows), 31)
         self.assertEqual(sum(r["provenance"].startswith("B_") for r in self.rows), 43)
-        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 54)
+        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 57)
         self.assertEqual(sum(isinstance(r["score_total"], int) and r["score_total"] >= 400 for r in self.rows), 36)
         self.assertEqual(sum(
             (isinstance(r["score_total"], int) and r["score_total"] >= 400)
@@ -87,8 +87,8 @@ class CaseIndexTests(unittest.TestCase):
 
     def test_background_profile_fields(self):
         profiled = [r for r in self.rows if isinstance(r.get("background_profile"), dict)]
-        self.assertEqual(len(profiled), 40)
-        self.assertEqual(sum(bool(re.search("双非|二本|民办|三无", r["background_profile"]["undergrad_tier"])) for r in profiled), 35)
+        self.assertEqual(len(profiled), 43)
+        self.assertEqual(sum(bool(re.search("双非|二本|民办|三无", r["background_profile"]["undergrad_tier"])) for r in profiled), 36)
         pku = next(r for r in self.rows if r["case_id"] == "pku-sm-2026-05")
         self.assertEqual(pku["background_profile"]["gpa"], "3.64/5")
         self.assertEqual(pku["background_profile"]["cet6"], "500")
@@ -97,7 +97,7 @@ class CaseIndexTests(unittest.TestCase):
         self.assertEqual(hust["background_profile"]["research"], "自述无科研（三无）")
         p = run("search", "--has-profile", "--contains", "双非", "--limit", "100")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("matched 35", p.stdout)
+        self.assertIn("matched 36", p.stdout)
         self.assertIn("sdu-2026-hit-qizheng", p.stdout)
         sdu = next(r for r in self.rows if r["case_id"] == "xhs-2026-sdu-22408")
         self.assertEqual(sdu["score_total"], 385)
