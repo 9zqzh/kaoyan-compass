@@ -44,7 +44,9 @@ def load():
 
 def is_400(row):
     claim = row.get("score_claim") or ""
-    return (isinstance(row.get("score_total"), int) and row["score_total"] >= 400) or "400+" in claim
+    numeric_ge_400 = isinstance(row.get("score_total"), int) and row["score_total"] >= 400
+    claimed_floor = any(int(n) >= 400 for n in re.findall(r"(\d{3})\s*\+", claim))
+    return numeric_ge_400 or claimed_floor
 
 
 def validate(rows):
