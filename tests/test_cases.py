@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -35,15 +36,15 @@ class CaseIndexTests(unittest.TestCase):
         cls.rows = rows()
 
     def test_snapshot_counts(self):
-        self.assertEqual(len(self.rows), 77)
-        self.assertEqual(sum(r["admission_year"] == 2025 for r in self.rows), 27)
-        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 50)
-        self.assertEqual(len({r["case_id"] for r in self.rows}), 77)
+        self.assertEqual(len(self.rows), 100)
+        self.assertEqual(sum(r["admission_year"] == 2025 for r in self.rows), 31)
+        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 69)
+        self.assertEqual(len({r["case_id"] for r in self.rows}), 100)
 
     def test_validate(self):
         p = run("validate")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertIn("OK 77 cases", p.stdout)
+        self.assertIn("OK 100 cases", p.stdout)
 
     def test_every_row_has_inclusion_route_and_source(self):
         for r in self.rows:
@@ -51,17 +52,21 @@ class CaseIndexTests(unittest.TestCase):
             admitted_985 = str(r["school_level"]).startswith("985")
             high_11408 = r["exam_code"] == "11408" and (
                 (isinstance(r["score_total"], int) and r["score_total"] >= 400)
-                or "400+" in (r.get("score_claim") or "")
+                or any(int(n) >= 400 for n in re.findall(r"(\d{3})\s*\+", r.get("score_claim") or ""))
             )
             self.assertTrue(admitted_985 or high_11408, r["case_id"])
             self.assertIn(r["provenance"][:2], {"A_", "B_", "C_"})
 
     def test_honest_grade_and_score_denominators(self):
-        self.assertEqual(sum(r["provenance"].startswith("A_") for r in self.rows), 12)
+        self.assertEqual(sum(r["provenance"].startswith("A_") for r in self.rows), 15)
         self.assertEqual(sum(r["provenance"].startswith("B_") for r in self.rows), 39)
-        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 26)
-        self.assertEqual(sum(isinstance(r["score_total"], int) and r["score_total"] >= 400 for r in self.rows), 25)
-        self.assertEqual(sum((isinstance(r["score_total"], int) and r["score_total"] >= 400) or "400+" in (r.get("score_claim") or "") for r in self.rows), 27)
+        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 46)
+        self.assertEqual(sum(isinstance(r["score_total"], int) and r["score_total"] >= 400 for r in self.rows), 34)
+        self.assertEqual(sum(
+            (isinstance(r["score_total"], int) and r["score_total"] >= 400)
+            or any(int(n) >= 400 for n in re.findall(r"(\d{3})\s*\+", r.get("score_claim") or ""))
+            for r in self.rows
+        ), 40)
 
     def test_c_level_is_not_presented_as_fulltext(self):
         for r in self.rows:
@@ -71,12 +76,12 @@ class CaseIndexTests(unittest.TestCase):
     def test_search_filters(self):
         p = run("search", "--school", "北京大学", "--min-score", "400", "--limit", "100")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("matched 12", p.stdout)
+        self.assertIn("matched 13", p.stdout)
         self.assertIn("pku-sm-2026-10", p.stdout)
         self.assertNotIn("pku-sm-2025-13", p.stdout)
         p = run("search", "--year", "2026", "--provenance", "A", "--limit", "100")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("matched 9", p.stdout)
+        self.assertIn("matched 10", p.stdout)
         self.assertIn("ustc-2026-official-410", p.stdout)
         self.assertIn("wechat-2026-seu-lizhaofu", p.stdout)
 
