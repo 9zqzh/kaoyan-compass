@@ -8,6 +8,7 @@
 - outcome（上岸自述、官方报道、仅标题声称…）：
 - 初试总分：数值或原文“400+”；单科：
 - undergrad / attempts / background：
+- `background_profile`（可选）：`undergrad_tier, gpa, rank, cet4, cet6, research, competitions, internships, projects, retest_prep`。原文未提及为null；明确自述“无”才写“自述无…”；不编分/不换算绩点。
 - 原帖标题：
 - 原平台、作者（不存无关真实姓名或私密信息）：
 - source_url / source_locator：
