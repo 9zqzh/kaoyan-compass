@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Regression checks for the bundled case index; standard library only."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "cases.py"
+DATA = SKILL / "references" / "case-library" / "cases"
+
+
+def run(*args):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+
+
+def rows():
+    out = []
+    for path in sorted(DATA.glob("*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                out.append(json.loads(line))
+    return out
+
+
+class CaseIndexTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = rows()
+
+    def test_snapshot_counts(self):
+        self.assertEqual(len(self.rows), 66)
+        self.assertEqual(sum(r["admission_year"] == 2025 for r in self.rows), 25)
+        self.assertEqual(sum(r["admission_year"] == 2026 for r in self.rows), 41)
+        self.assertEqual(len({r["case_id"] for r in self.rows}), 66)
+
+    def test_validate(self):
+        p = run("validate")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("OK 66 cases", p.stdout)
+
+    def test_every_row_has_inclusion_route_and_source(self):
+        for r in self.rows:
+            self.assertTrue(r["source_url"].startswith(("http://", "https://")), r["case_id"])
+            admitted_985 = str(r["school_level"]).startswith("985")
+            high_11408 = r["exam_code"] == "11408" and (
+                (isinstance(r["score_total"], int) and r["score_total"] >= 400)
+                or "400+" in (r.get("score_claim") or "")
+            )
+            self.assertTrue(admitted_985 or high_11408, r["case_id"])
+            self.assertIn(r["provenance"][:2], {"A_", "B_", "C_"})
+
+    def test_honest_grade_and_score_denominators(self):
+        self.assertEqual(sum(r["provenance"].startswith("A_") for r in self.rows), 7)
+        self.assertEqual(sum(r["provenance"].startswith("B_") for r in self.rows), 39)
+        self.assertEqual(sum(r["provenance"].startswith("C_") for r in self.rows), 20)
+        self.assertEqual(sum(isinstance(r["score_total"], int) and r["score_total"] >= 400 for r in self.rows), 22)
+        self.assertEqual(sum((isinstance(r["score_total"], int) and r["score_total"] >= 400) or "400+" in (r.get("score_claim") or "") for r in self.rows), 24)
+
+    def test_c_level_is_not_presented_as_fulltext(self):
+        for r in self.rows:
+            if r["provenance"].startswith("C_"):
+                self.assertNotIn(r["content_scope"], {"full_text", "full_readme_available", "profile_fulltext"})
+
+    def test_search_filters(self):
+        p = run("search", "--school", "北京大学", "--min-score", "400", "--limit", "100")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("matched 12", p.stdout)
+        self.assertIn("pku-sm-2026-10", p.stdout)
+        self.assertNotIn("pku-sm-2025-13", p.stdout)
+        p = run("search", "--year", "2026", "--provenance", "A", "--limit", "100")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("matched 6", p.stdout)
+        self.assertIn("ustc-2026-official-410", p.stdout)
+
+    def test_show_example(self):
+        p = run("show", "nju-cs25-03")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["score_total"], 375)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
