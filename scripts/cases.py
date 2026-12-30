@@ -24,6 +24,7 @@ REQUIRED = {
 }
 ALLOWED_YEARS = {2025, 2026}
 GRADES = ("A_", "B_", "C_")
+PROFILE_FIELDS = ("undergrad_tier", "gpa", "rank", "cet4", "cet6", "research", "competitions", "internships", "projects", "retest_prep")
 
 
 def load():
@@ -77,6 +78,12 @@ def validate(rows):
             errors.append(f"{rid}: missing caveat")
         if not isinstance(row.get("tags"), list):
             errors.append(f"{rid}: tags must be list")
+        if "background_profile" in row:
+            profile = row["background_profile"]
+            if not isinstance(profile, dict) or not profile.get("undergrad_tier"):
+                errors.append(f"{rid}: background_profile must be dict with undergrad_tier")
+            elif not any(profile.get(k) not in (None, "", []) for k in PROFILE_FIELDS):
+                errors.append(f"{rid}: empty background_profile")
         # Inclusion contract: 985 admission claim, or 11408 >= 400 claim.
         admission985 = str(row.get("school_level", "")).startswith("985")
         if not (admission985 or is_400(row)):
@@ -112,6 +119,9 @@ def cmd_stats(rows):
     print("includes_400+_claim", sum(is_400(r) for r in rows))
     print("numeric_total", sum(isinstance(r.get("score_total"), int) for r in rows))
     print("exam_code_11408", sum(r.get("exam_code") == "11408" for r in rows))
+    profiles = [r.get("background_profile") for r in rows if isinstance(r.get("background_profile"), dict)]
+    print("with_background_profile", len(profiles))
+    print("profile_field_non_null", {k: sum(p.get(k) not in (None, "", []) for p in profiles) for k in PROFILE_FIELDS})
 
 
 def match_num(value, target, op):
@@ -133,6 +143,8 @@ def cmd_search(rows, a):
             continue
         if a.provenance and not str(r.get("provenance", "")).startswith(a.provenance):
             continue
+        if a.has_profile and not isinstance(r.get("background_profile"), dict):
+            continue
         if a.min_score is not None and not match_num(r.get("score_total"), a.min_score, "ge"):
             continue
         if a.max_score is not None and not match_num(r.get("score_total"), a.max_score, "le"):
@@ -141,6 +153,7 @@ def cmd_search(rows, a):
             hay = " ".join(
                 str(r.get(k) or "") for k in ("case_id", "school", "program", "background", "score_claim", "source_locator")
             ) + " " + " ".join(r.get("tags", []))
+            hay += " " + json.dumps(r.get("background_profile") or {}, ensure_ascii=False)
             if a.contains.lower() not in hay.lower():
                 continue
         selected.append(r)
@@ -173,6 +186,7 @@ def main():
     s.add_argument("--tag")
     s.add_argument("--contains")
     s.add_argument("--provenance", choices=["A", "B", "C"])
+    s.add_argument("--has-profile", action="store_true", help="only cases with structured background_profile")
     s.add_argument("--min-score", type=int)
     s.add_argument("--max-score", type=int)
     s.add_argument("--limit", type=int, default=15)
